@@ -1,5 +1,6 @@
 import Header from "@/components/Header";
 import FileTree from "@/components/FileTree";
+import ExpressionsFolder, { expressionsPath } from "./ExpressionsFolder";
 
 type BrowsePageProps = {
   searchParams?: Promise<{ path?: string }> | { path?: string };
@@ -9,6 +10,15 @@ export default async function BrowsePage({ searchParams }: BrowsePageProps) {
   const params = await searchParams;
   const currentPath = params?.path || "";
   const title = currentPath ? currentPath.split("/").pop() : "すべてのフォルダ";
+
+  if (currentPath === expressionsPath) {
+    return (
+      <main className="app-shell min-h-screen bg-slate-50">
+        <Header />
+        <ExpressionsFolder />
+      </main>
+    );
+  }
 
   return (
     <main className="app-shell min-h-screen bg-slate-50">

@@ -1,5 +1,6 @@
 import type { NextAuthRequest } from "next-auth";
 import { NextResponse } from "next/server";
+import sharp from "sharp";
 import { auth } from "@/auth";
 import { getRepositoryRawFile, GitHubApiError } from "@/lib/github";
 import { getViewableFileType, supportedFileLabels } from "@/lib/viewable-files";
@@ -39,11 +40,26 @@ export const GET = auth(async function GET(request: NextAuthRequest) {
       );
     }
 
-    const { buffer } = await getRepositoryRawFile(path);
+    const file = await getRepositoryRawFile(path);
+    if (!download && searchParams.get("thumbnail") === "1" && fileType.kind === "image") {
+      const thumbnail = await sharp(await file.arrayBuffer())
+        .rotate()
+        .resize(320, 240, { fit: "inside", withoutEnlargement: true })
+        .webp({ quality: 78 })
+        .toBuffer();
+
+      return new NextResponse(new Uint8Array(thumbnail), {
+        headers: {
+          "Content-Type": "image/webp",
+          "Cache-Control": "private, no-store",
+        },
+      });
+    }
+
     const fileName = path.split("/").pop() || `exam.${fileType.extension}`;
     const encodedFileName = encodeURIComponent(fileName);
 
-    return new NextResponse(buffer, {
+    return new NextResponse(file.body, {
       headers: {
         "Content-Type": fileType.mimeType,
         "Content-Disposition": `${

@@ -144,11 +144,5 @@ export async function getRepositoryRawFile(path: string) {
     );
   }
 
-  const buffer = await response.arrayBuffer();
-  const contentType = response.headers.get("content-type") || "application/pdf";
-
-  return {
-    buffer,
-    contentType,
-  };
+  return response;
 }
