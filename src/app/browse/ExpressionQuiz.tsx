@@ -201,6 +201,7 @@ function Exercise({ question, last, onNext }: {
   const [answers, setAnswers] = useState(() => typing ? [""] : parts.filter((_, i) => i % 2).map(() => ""));
   const [result, setResult] = useState<boolean | null>(null);
   const feedback = useRef<HTMLDivElement>(null);
+  const nextButton = useRef<HTMLButtonElement>(null);
   const checked = result !== null;
   const ready = ordering ? selected.length === chunks.length : answers.every(value => value.trim());
 
@@ -208,7 +209,7 @@ function Exercise({ question, last, onNext }: {
     if (checked) return;
     setResult(!skip && isCorrect(question, selected, answers));
     requestAnimationFrame(() => {
-      feedback.current?.focus({ preventScroll: true });
+      nextButton.current?.focus({ preventScroll: true });
       feedback.current?.scrollIntoView({ block: "nearest" });
     });
   }
@@ -232,7 +233,7 @@ function Exercise({ question, last, onNext }: {
       {typing ? (
         <>
           {format === "typing" && <WordHint total={sentenceWords(chunks.join(" ")).length} answer={answers[0]} />}
-          <textarea aria-label="英文を全文入力" lang="en" rows={3} value={answers[0]}
+          <textarea autoFocus aria-label="英文を全文入力" lang="en" rows={3} value={answers[0]}
             onChange={event => setAnswers([event.target.value])}
             onKeyDown={event => {
               if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -306,7 +307,7 @@ function Exercise({ question, last, onNext }: {
           <button type="submit" className={primary} disabled={!ready}>答え合わせ</button>
         </div>
       ) : (
-        <div ref={feedback} tabIndex={-1} className="mt-6 scroll-mb-4 outline-none" role="status">
+        <div ref={feedback} className="mt-6 scroll-mb-4" role="status">
           <div className={`rounded-2xl p-4 sm:p-5 ${result ? "bg-emerald-50" : "bg-amber-50"}`}>
             <p className={`flex items-center gap-2 font-bold ${result ? "text-emerald-800" : "text-amber-900"}`}>
               {result ? <FiCheckCircle aria-hidden /> : <FiXCircle aria-hidden />}
@@ -319,7 +320,11 @@ function Exercise({ question, last, onNext }: {
             </p>
             <p className="mt-3 text-sm leading-6 text-slate-700">{tip}</p>
           </div>
-          <button type="button" className={primary + " mt-4 w-full"} onClick={() => onNext(result)}>
+          <button ref={nextButton} type="button" className={primary + " mt-4 w-full"}
+            onKeyDown={event => {
+              if (event.key === "Enter" && event.repeat) event.preventDefault();
+            }}
+            onClick={() => onNext(result)}>
             {last ? "結果を見る" : "次の問題へ"} <FiArrowRight aria-hidden />
           </button>
         </div>
