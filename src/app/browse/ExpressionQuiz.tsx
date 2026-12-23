@@ -3,17 +3,23 @@
 import { useRef, useState, type ReactNode } from "react";
 import {
   FiArrowRight, FiCheck, FiCheckCircle, FiEdit3, FiLayers, FiRefreshCw,
-  FiShuffle, FiX, FiXCircle,
+  FiShuffle, FiType, FiX, FiXCircle,
 } from "react-icons/fi";
 import {
-  isCorrect, makeRound, startRound,
-  type Expression, type Mode, type Question,
+  isCorrect, makeRound, sentenceWords, startRound,
+  type Expression, type Question, type TypingFormat,
 } from "./quiz";
 
 const modes = [
   { id: "order", label: "並び替え", hint: "語句を順番に選ぶ", Icon: FiLayers },
   { id: "fill", label: "空欄補充", hint: "重要な表現を入力", Icon: FiEdit3 },
-  { id: "mixed", label: "混合", hint: "各形式を21問ずつ", Icon: FiShuffle },
+  { id: "mixed", label: "混合", hint: "並び替え・補充を各21問", Icon: FiShuffle },
+  { id: "typing", label: "全文タイピング", hint: "和訳から英文を入力", Icon: FiType },
+] as const;
+
+const typingOptions = [
+  { id: "typing", label: "カッコあり", hint: "1語につき1つのカッコを表示" },
+  { id: "typing-hard", label: "激ムズ", hint: "和訳のみ・語数のヒントなし" },
 ] as const;
 
 const primary = "focus-ring inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500";
@@ -26,7 +32,8 @@ type QuizProps = {
 };
 
 export default function ExpressionQuiz({ expressions, children }: QuizProps) {
-  const [mode, setMode] = useState<Mode>("mixed");
+  const [mode, setMode] = useState<(typeof modes)[number]["id"]>("mixed");
+  const [typingFormat, setTypingFormat] = useState<TypingFormat>("typing");
   const [round, setRound] = useState<Question[]>([]);
   const [index, setIndex] = useState(0);
   const [mistakes, setMistakes] = useState<Question[]>([]);
@@ -61,24 +68,44 @@ export default function ExpressionQuiz({ expressions, children }: QuizProps) {
             </p>
             <fieldset className="mt-6">
               <legend className="mb-3 font-bold">出題形式</legend>
-              <div className="grid gap-2 sm:grid-cols-3 sm:gap-3">
+              <div className="grid gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
                 {modes.map(({ id, label, hint, Icon }) => (
-                  <label key={id} className={`relative flex cursor-pointer items-center gap-3 rounded-2xl border-2 p-3 transition focus-within:ring-2 focus-within:ring-blue-400 focus-within:ring-offset-2 sm:block sm:p-4 ${
+                  <label key={id} className={`relative flex cursor-pointer items-center gap-3 rounded-2xl border-2 p-3 pr-9 transition focus-within:ring-2 focus-within:ring-blue-400 focus-within:ring-offset-2 sm:block sm:p-4 ${
                     id === mode ? "border-blue-600 bg-blue-50 text-blue-800" : "border-slate-200 hover:border-blue-300"
                   }`}>
                     <input className="sr-only" type="radio" name="mode" checked={mode === id}
                       onChange={() => setMode(id)} value={id} />
-                    <Icon className="size-5 sm:mb-4" aria-hidden />
-                    <span className="font-bold">{label}</span>
-                    <span className="text-xs text-slate-600 sm:mt-1 sm:block sm:text-sm">{hint}</span>
+                    <Icon className="size-5 shrink-0 sm:mb-4" aria-hidden />
+                    <span className="shrink-0 font-bold">{label}</span>
+                    <span className="text-xs text-slate-600 sm:mt-1 sm:block sm:text-sm lg:text-xs">{hint}</span>
                     {id === mode && <FiCheck className="absolute right-3 text-blue-600 sm:top-4" aria-hidden />}
                   </label>
                 ))}
               </div>
             </fieldset>
+            {mode === "typing" && (
+              <fieldset className="mt-5">
+                <legend className="mb-2 font-bold">全文タイピングの難易度</legend>
+                <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
+                  {typingOptions.map(({ id, label, hint }) => (
+                    <label key={id} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 ${
+                      typingFormat === id ? "border-blue-600 bg-blue-50 text-blue-800" : "border-slate-200 hover:border-blue-300"
+                    }`}>
+                      <input type="radio" name="typingFormat" value={id} checked={typingFormat === id}
+                        onChange={() => setTypingFormat(id)} className="size-4 accent-blue-600" />
+                      <span>
+                        <span className="block font-bold">{label}</span>
+                        <span className="text-sm text-slate-600">{hint}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
             <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
               <span className="text-sm text-slate-600">全42問・ランダム出題</span>
-              <button className={primary + " w-full sm:w-auto"} onClick={() => start(startRound(expressions, mode))}>
+              <button className={primary + " w-full sm:w-auto"}
+                onClick={() => start(startRound(expressions, mode === "typing" ? typingFormat : mode))}>
                 学習を始める <FiArrowRight aria-hidden />
               </button>
             </div>
@@ -144,6 +171,24 @@ export default function ExpressionQuiz({ expressions, children }: QuizProps) {
   );
 }
 
+function WordHint({ total, answer }: { total: number; answer: string }) {
+  const count = sentenceWords(answer).length;
+  return (
+    <div className="mt-5">
+      <p className="text-sm font-bold tabular-nums text-slate-600">入力済み {count} / {total} 語</p>
+      <div aria-hidden className="mt-2 flex flex-wrap gap-1.5">
+        {Array.from({ length: total }, (_, i) => (
+          <span key={i} className={`inline-flex h-8 w-11 items-center justify-between rounded-lg px-1.5 ${
+            i < count ? "bg-blue-50 text-blue-600" : "bg-slate-50 text-slate-500"
+          }`}>
+            (<span className={`size-2 rounded-full ${i < count ? "bg-current" : ""}`} />)
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Exercise({ question, last, onNext }: {
   question: Question;
   last: boolean;
@@ -151,8 +196,9 @@ function Exercise({ question, last, onNext }: {
 }) {
   const { expression: { id, ja, chunks, parts, tip }, format, choices } = question;
   const ordering = format === "order";
+  const typing = format === "typing" || format === "typing-hard";
   const [selected, setSelected] = useState<number[]>([]);
-  const [answers, setAnswers] = useState(() => parts.filter((_, i) => i % 2).map(() => ""));
+  const [answers, setAnswers] = useState(() => typing ? [""] : parts.filter((_, i) => i % 2).map(() => ""));
   const [result, setResult] = useState<boolean | null>(null);
   const feedback = useRef<HTMLDivElement>(null);
   const checked = result !== null;
@@ -174,14 +220,30 @@ function Exercise({ question, last, onNext }: {
     }}>
       <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-500">
         <span className="rounded-md bg-blue-50 px-2.5 py-1.5 text-blue-700">
-          {ordering ? "並び替え" : "空欄補充"}
+          {typing ? `全文タイピング・${format === "typing" ? "カッコあり" : "激ムズ"}`
+            : ordering ? "並び替え" : "空欄補充"}
         </span>
-        プリント {id <= 21 ? 1 : 2} ・ No. {id}
-        {id >= 35 && <span className="text-amber-700">ことわざ</span>}
+        {!typing && <>プリント {id <= 21 ? 1 : 2} ・ No. {id}
+          {id >= 35 && <span className="text-amber-700">ことわざ</span>}
+        </>}
       </div>
       <h2 className="mt-3 text-xl leading-relaxed font-bold text-slate-950 sm:text-2xl">{ja}</h2>
 
-      {ordering ? (
+      {typing ? (
+        <>
+          {format === "typing" && <WordHint total={sentenceWords(chunks.join(" ")).length} answer={answers[0]} />}
+          <textarea aria-label="英文を全文入力" lang="en" rows={3} value={answers[0]}
+            onChange={event => setAnswers([event.target.value])}
+            onKeyDown={event => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
+              }
+            }}
+            readOnly={checked} autoComplete="off" autoCapitalize="off" spellCheck={false} autoCorrect="off"
+            className="mt-4 block w-full resize-y rounded-2xl border-2 border-slate-300 p-4 text-lg leading-relaxed font-medium text-slate-950 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 read-only:bg-slate-50 sm:text-xl" />
+        </>
+      ) : ordering ? (
         <>
           <p className="mt-5 text-sm leading-6 text-slate-600">
             語句を英文の順に選びます。選んだ語句を押すと戻せます。

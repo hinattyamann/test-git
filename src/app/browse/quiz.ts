@@ -7,7 +7,8 @@ export type Expression = {
   parts: string[];
 };
 
-export type Format = "order" | "fill";
+export type TypingFormat = "typing" | "typing-hard";
+export type Format = "order" | "fill" | TypingFormat;
 export type Mode = Format | "mixed";
 export type Question = { expression: Expression; format: Format; choices: number[] };
 
@@ -61,11 +62,20 @@ export function normalize(value: string) {
     .trim().replace(/[.!?,]+$/, "").trim().replace(/\s+/g, " ");
 }
 
+// 語数のヒントと採点で同じ単語の区切りを使い、短縮形は1語として扱う。
+export function sentenceWords(value: string) {
+  return normalize(value).split(/[\s(),.!?]+/).filter(Boolean);
+}
+
 export function isCorrect(question: Question, selected: number[], answers: string[]) {
   const { expression: { chunks, parts }, format } = question;
   if (format === "order") {
     return selected.length === chunks.length &&
       selected.every((value, i) => chunks[value] === chunks[i]);
+  }
+  if (format !== "fill") {
+    return answers.length === 1 &&
+      sentenceWords(answers[0]).join(" ") === sentenceWords(chunks.join(" ")).join(" ");
   }
   const expected = parts.filter((_, i) => i % 2 === 1);
   return expected.length === answers.length &&
